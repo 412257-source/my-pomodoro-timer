@@ -1,0 +1,261 @@
+<!DOCTYPE html>
+<html lang="zh-TW">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Emoji 沉浸式專注工作站</title>
+    <style>
+        :root {
+            --focus-color: #ff6b6b;
+            --break-color: #4caf50;
+            --long-break-color: #2196f3;
+            --bg-color: #f4f7f6;
+        }
+        body {
+            font-family: 'Segoe UI', "Microsoft JhengHei", sans-serif;
+            background-color: var(--bg-color);
+            display: flex;
+            justify-content: center;
+            align-items: center;
+            min-height: 100vh;
+            margin: 0;
+            transition: background 0.5s;
+        }
+        .container {
+            width: 95%;
+            max-width: 500px;
+            background: white;
+            padding: 30px;
+            border-radius: 24px;
+            box-shadow: 0 15px 40px rgba(0,0,0,0.1);
+            text-align: center;
+        }
+        /* 任務輸入區 */
+        .task-input-area {
+            margin-bottom: 20px;
+        }
+        #current-task-display {
+            font-size: 1.2rem;
+            font-weight: bold;
+            color: #333;
+            margin-bottom: 5px;
+            min-height: 1.5em;
+        }
+        input#task-name {
+            width: 80%;
+            padding: 10px;
+            border: 2px solid #eee;
+            border-radius: 10px;
+            outline: none;
+            text-align: center;
+            font-size: 1rem;
+        }
+        input#task-name:focus { border-color: var(--focus-color); }
+
+        .session-dots { font-size: 1.5rem; margin-bottom: 5px; letter-spacing: 5px; }
+        .timer-display { font-size: 5.5rem; font-weight: 800; margin: 5px 0; font-variant-numeric: tabular-nums; }
+        
+        /* 音樂區塊 */
+        .music-section {
+            margin-top: 25px;
+            padding-top: 20px;
+            border-top: 1px dashed #ddd;
+        }
+        .music-buttons {
+            display: flex;
+            justify-content: center;
+            gap: 10px;
+            margin-bottom: 15px;
+        }
+        .btn-music {
+            padding: 8px 15px;
+            border-radius: 8px;
+            border: 1px solid #ddd;
+            background: white;
+            cursor: pointer;
+            font-size: 0.9rem;
+            display: flex;
+            align-items: center;
+            gap: 5px;
+        }
+        .btn-music:hover { background: #f0f0f0; }
+
+        /* 嵌入播放器 */
+        .player-container {
+            border-radius: 12px;
+            overflow: hidden;
+            height: 80px;
+            background: #000;
+        }
+
+        /* 控制項 */
+        .controls button {
+            padding: 12px 30px;
+            font-size: 1.1rem;
+            border: none;
+            border-radius: 12px;
+            cursor: pointer;
+            margin: 5px;
+            transition: 0.2s;
+        }
+        .btn-main { background: #333; color: white; }
+        .btn-reset { background: #eee; color: #666; }
+
+        .settings {
+            display: grid;
+            grid-template-columns: repeat(3, 1fr);
+            gap: 10px;
+            margin: 20px 0;
+            font-size: 0.8rem;
+        }
+        .settings input { width: 70%; padding: 5px; border-radius: 5px; border: 1px solid #ddd; text-align: center; }
+
+        .mode-focus { color: var(--focus-color); }
+        .mode-break { color: var(--break-color); }
+        .mode-long { color: var(--long-break-color); }
+    </style>
+</head>
+<body>
+
+<div class="container">
+    <div class="task-input-area">
+        <div id="current-task-display">準備開始專注...</div>
+        <input type="text" id="task-name" placeholder="請輸入當前專注項目 (例如：寫報告)" oninput="updateTaskName()">
+    </div>
+
+    <div class="session-dots" id="dots">◯ ◯ ◯ ◯</div>
+    <div id="timer" class="timer-display mode-focus">25:00</div>
+    
+    <div class="controls">
+        <button id="start-btn" class="btn-main" onclick="toggleTimer()">開始</button>
+        <button class="btn-reset" onclick="resetTimer()">重設</button>
+    </div>
+
+    <div class="music-section">
+        <p style="font-size: 0.9rem; color: #666; margin-bottom: 10px;">🎧 專注音樂站</p>
+        <div class="music-buttons">
+            <button class="btn-music" onclick="window.open('https://open.spotify.com/', '_blank')">🟢 Spotify</button>
+            <button class="btn-music" onclick="window.open('https://www.youtube.com/results?search_query=lofi+hip+hop', '_blank')">🔴 YouTube</button>
+        </div>
+        <div class="player-container">
+            <iframe width="100%" height="80" src="https://www.youtube.com/embed/jfKfPfyJRdk?controls=1" title="Lofi Player" frameborder="0" allow="accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture" allowfullscreen></iframe>
+        </div>
+    </div>
+
+    <div class="settings">
+        <div><label>專注</label><br><input type="number" id="focus-time" value="25"></div>
+        <div><label>短休</label><br><input type="number" id="break-time" value="5"></div>
+        <div><label>長休</label><br><input type="number" id="long-break-time" value="30"></div>
+    </div>
+</div>
+
+<script>
+    let timeLeft;
+    let timerId = null;
+    let currentMode = 'focus';
+    let completedSessions = 0;
+
+    const timerDisplay = document.getElementById('timer');
+    const startBtn = document.getElementById('start-btn');
+    const dotsDisplay = document.getElementById('dots');
+    const taskDisplay = document.getElementById('current-task-display');
+    const taskInput = document.getElementById('task-name');
+
+    const inputFocus = document.getElementById('focus-time');
+    const inputBreak = document.getElementById('break-time');
+    const inputLongBreak = document.getElementById('long-break-time');
+
+    function updateTaskName() {
+        const val = taskInput.value.trim();
+        taskDisplay.innerText = val ? `🎯 正在：${val}` : "準備開始專注...";
+    }
+
+    function init() {
+        timeLeft = inputFocus.value * 60;
+        updateDisplay();
+    }
+
+    function updateDisplay() {
+        const mins = Math.floor(timeLeft / 60);
+        const secs = timeLeft % 60;
+        timerDisplay.innerText = `${mins.toString().padStart(2, '0')}:${secs.toString().padStart(2, '0')}`;
+        
+        let dots = "";
+        for (let i = 1; i <= 4; i++) {
+            dots += (i <= completedSessions % 4 || (completedSessions > 0 && i==4 && completedSessions%4==0)) ? "🍅 " : "◯ ";
+        }
+        dotsDisplay.innerText = dots;
+    }
+
+    function toggleTimer() {
+        if (timerId) {
+            pauseTimer();
+        } else {
+            startTimer();
+        }
+    }
+
+    function startTimer() {
+        if (!taskInput.value.trim() && currentMode === 'focus') {
+            alert("先輸入一個專注項目吧！");
+            return;
+        }
+        startBtn.innerText = "暫停";
+        timerId = setInterval(() => {
+            timeLeft--;
+            updateDisplay();
+            if (timeLeft <= 0) handleSwitch();
+        }, 1000);
+    }
+
+    function pauseTimer() {
+        clearInterval(timerId);
+        timerId = null;
+        startBtn.innerText = "繼續";
+    }
+
+    function handleSwitch() {
+        pauseTimer();
+        // 播放簡單提示音
+        new Audio('https://actions.google.com/sounds/v1/alarms/beep_short.ogg').play();
+
+        if (currentMode === 'focus') {
+            completedSessions++;
+            if (completedSessions % 4 === 0) {
+                currentMode = 'longBreak';
+                timeLeft = inputLongBreak.value * 60;
+                taskDisplay.innerText = "🏁 大功告成！享受長休息吧";
+                timerDisplay.className = "timer-display mode-long";
+            } else {
+                currentMode = 'shortBreak';
+                timeLeft = inputBreak.value * 60;
+                taskDisplay.innerText = "☕ 休息一下...";
+                timerDisplay.className = "timer-display mode-break";
+            }
+        } else {
+            currentMode = 'focus';
+            timeLeft = inputFocus.value * 60;
+            updateTaskName();
+            timerDisplay.className = "timer-display mode-focus";
+        }
+        
+        updateDisplay();
+        alert("時段結束！");
+        startTimer();
+    }
+
+    function resetTimer() {
+        pauseTimer();
+        completedSessions = 0;
+        currentMode = 'focus';
+        init();
+        updateTaskName();
+        timerDisplay.className = "timer-display mode-focus";
+        startBtn.innerText = "開始";
+    }
+
+    init();
+</script>
+
+</body>
+</html>
